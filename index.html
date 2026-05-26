@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TRES — The Renaissance Education System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        borderRadius: {
+          none: '0',
+          DEFAULT: '9999px',
+          sm: '2px',
+          md: '4px',
+          lg: '8px',
+          xl: '12px',
+          '2xl': '16px',
+          '3xl': '24px',
+          '4xl': '32px',
+          full: '9999px',
+        },
+        extend: {
+          fontFamily: {
+            heading: ['"Instrument Serif"', 'serif'],
+            body: ['Barlow', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { background: #000; color: #fff; overflow-x: hidden; font-family: 'Barlow', sans-serif; }
+
+    .liquid-glass {
+      background: rgba(255,255,255,0.01);
+      background-blend-mode: luminosity;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: none;
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.1);
+      position: relative;
+      overflow: hidden;
+    }
+    .liquid-glass::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 1.4px;
+      background: linear-gradient(180deg,rgba(255,255,255,0.45) 0%,rgba(255,255,255,0.15) 20%,rgba(255,255,255,0) 40%,rgba(255,255,255,0) 60%,rgba(255,255,255,0.15) 80%,rgba(255,255,255,0.45) 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+    .liquid-glass-strong {
+      background: rgba(255,255,255,0.02);
+      backdrop-filter: blur(50px);
+      -webkit-backdrop-filter: blur(50px);
+      border: none;
+      box-shadow: 4px 4px 4px rgba(0,0,0,0.05), inset 0 1px 1px rgba(255,255,255,0.15);
+      position: relative;
+      overflow: hidden;
+    }
+    .liquid-glass-strong::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 1.4px;
+      background: linear-gradient(180deg,rgba(255,255,255,0.5) 0%,rgba(255,255,255,0.2) 20%,rgba(255,255,255,0) 40%,rgba(255,255,255,0) 60%,rgba(255,255,255,0.2) 80%,rgba(255,255,255,0.5) 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+    .marquee-track { display: flex; width: max-content; animation: marquee 24s linear infinite; }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: #000; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 9999px; }
+
+    input::placeholder { color: rgba(255,255,255,0.25); }
+    input, select, textarea { font-family: 'Barlow', sans-serif; }
+    input:-webkit-autofill { -webkit-box-shadow: 0 0 0 30px #0a0a0a inset; -webkit-text-fill-color: #fff; }
+
+    .house-card { transition: transform 0.3s ease, box-shadow 0.3s ease; }
+    .house-card:hover { transform: translateY(-4px); }
+
+    .nav-link { text-decoration: none; transition: color 0.2s, background 0.2s; }
+    .nav-link:hover { color: rgba(255,255,255,1) !important; background: rgba(255,255,255,0.08) !important; }
+
+    .filter-chip { transition: all 0.18s ease; cursor: pointer; }
+    .filter-chip:hover { opacity: 0.85; }
+
+    .submit-btn { transition: transform 0.15s ease, background 0.2s; }
+    .submit-btn:hover { transform: scale(1.01); }
+    .submit-btn:active { transform: scale(0.99); }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://cdn.jsdelivr.net/npm/framer-motion@10.18.0/dist/framer-motion.umd.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useCallback } = React;
+    const FM = window.Motion || window.FramerMotion || {};
+    const motion = FM.motion || {};
+    const AnimatePresence = FM.AnimatePresence || (({ children }) => children);
+
+    /* ─────────────── CUSTOM useInView ─────────────── */
+    function useInView(ref, { once = true, margin = '0px' } = {}) {
+      const [inView, setInView] = useState(false);
+      useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        const observer = new IntersectionObserver(
+          ([entry]) => {
+            if (entry.isIntersecting) {
+              setInView(true);
+              if (once) observer.unobserve(el);
+            } else if (!once) setInView(false);
+          },
+          { rootMargin: margin }
+        );
+        observer.observe(el);
+        return () => observer.disconnect();
+      }, [once, margin]);
+      return inView;
+    }
+
+    /* ─────────────── SVG ICONS ─────────────── */
+    function ArrowUpRight({ size = 16, sw = 2 }) {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round">
+          <line x1="7" y1="17" x2="17" y2="7" />
+          <polyline points="7 7 17 7 17 17" />
+        </svg>
+      );
+    }
+    function Check({ size = 14 }) {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="20 6 9 16 4 11" />
+        </svg>
+      );
+    }
+    function PinIcon({ size = 18 }) {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+          <circle cx="12" cy="10" r="3" />
+        </svg>
+      );
+    }
+
+    /* ─────────────── FADING VIDEO ENGINE ─────────────── */
+    function FadingVideo({ src, style, className }) {
+      const videoRef = useRef(null);
+      const rafRef   = useRef(null);
+      const fadingOutRef = useRef(false);
+
+      const fadeTo = useCallback((target, duration = 500) => {
+        const v = videoRef.current;
+        if (!v) return;
+        if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
+        const start = parseFloat(v.style.opacity || '0');
+        const delta = target - start;
+        if (Math.abs(delta) < 0.001) { v.style.opacity = target; return; }
+        const t0 = performance.now();
+        const tick = (now) => {
+          const p = Math.min((now - t0) / duration, 1);
+          const e = 1 - Math.pow(1 - p, 3);
+          v.style.opacity = String(start + delta * e);
+          if (p < 1) { rafRef.current = requestAnimationFrame(tick); }
+          else { v.style.opacity = String(target); rafRef.current = null; }
+        };
+        rafRef.current = requestAnimationFrame(tick);
+      }, []);
+
+      useEffect(() => {
+        const v = videoRef.current;
+        if (!v) return;
+        v.loop = false;
+        v.style.opacity = '0';
+        const FADE_MS = 500;
+        const LEAD    = 0.55;
+
+        const onLoaded = () => {
+          v.style.opacity = '0';
+          v.play().catch(() => {});
+          fadeTo(1, FADE_MS);
+        };
+        const onTime = () => {
+          if (!fadingOutRef.current && v.duration && (v.duration - v.currentTime) <= LEAD) {
+            fadingOutRef.current = true;
+            fadeTo(0, FADE_MS);
+          }
+        };
+        const onEnded = () => {
+          if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
+          v.style.opacity = '0';
+          setTimeout(() => {
+            v.currentTime = 0;
+            v.play().catch(() => {});
+            fadingOutRef.current = false;
+            fadeTo(1, FADE_MS);
+          }, 100);
+        };
+
+        v.addEventListener('loadeddata', onLoaded);
+        v.addEventListener('timeupdate', onTime);
+        v.addEventListener('ended', onEnded);
+        return () => {
+          v.removeEventListener('loadeddata', onLoaded);
+          v.removeEventListener('timeupdate', onTime);
+          v.removeEventListener('ended', onEnded);
+          if (rafRef.current) cancelAnimationFrame(rafRef.current);
+        };
+      }, [fadeTo]);
+
+      return (
+        <video ref={videoRef} src={src} muted playsInline preload="auto" className={className} style={{ opacity: 0, ...style }} />
+      );
+    }
+
+    /* ─────────────── BLUR TEXT ─────────────── */
+    function BlurText({ text, wrapStyle, delay = 0 }) {
+      const ref = useRef(null);
+      const inView = useInView(ref, { once: true, margin: '-60px' });
+      const words  = text.split(' ');
+      return (
+        <span ref={ref} style={{ display: 'block', ...wrapStyle }}>
+          {words.map((w, i) => (
+            <span
+              key={i}
+              style={{
+                display: 'inline-block',
+                marginRight: '0.28em',
+                opacity: inView ? 1 : 0,
+                filter: inView ? 'blur(0px)' : 'blur(10px)',
+                transform: inView ? 'translateY(0)' : 'translateY(18px)',
+                transition: `opacity 0.65s cubic-bezier(.25,.1,.25,1) ${delay + i * 0.07}s, filter 0.65s cubic-bezier(.25,.1,.25,1) ${delay + i * 0.07}s, transform 0.65s cubic-bezier(.25,.1,.25,1) ${delay + i * 0.07}s`,
+              }}
+            >
+              {w}
+            </span>
+          ))}
+        </span>
+      );
+    }
+
+    /* ─────────────── REVEAL WRAPPER ─────────────── */
+    function Reveal({ children, delay = 0, y = 22, style: extra = {} }) {
+      const ref = useRef(null);
+      const iv  = useInView(ref, { once: true, margin: '-60px' });
+      return (
+        <div
+          ref={ref}
+          style={{
+            opacity: iv ? 1 : 0,
+            transform: iv ? 'translateY(0)' : `translateY(${y}px)`,
+            transition: `opacity 0.7s cubic-bezier(.25,.1,.25,1) ${delay}s, transform 0.7s cubic-bezier(.25,.1,.25,1) ${delay}s`,
+            ...extra,
+          }}
+        >
+          {children}
+        </div>
+      );
+    }
+
+    /* ─────────────── NAVBAR ─────────────── */
+    function Navbar() {
+      const LINKS = ['Home', 'Legacy', 'Houses', 'Campuses', 'Admissions'];
+      return (
+        <nav style={{ position: 'fixed', top: 16, left: 0, right: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px' }}>
+          {/* Logo */}
+          <div className="liquid-glass" style={{ width: 48, height: 48, borderRadius: '9999px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <span style={{ fontFamily: "'Instrument Serif', serif", fontStyle: 'italic', fontSize: 16, color: 'rgba(255,255,255,0.95)', letterSpacing: '0.02em' }}>tres</span>
+          </div>
+          {/* Center Links */}
+          <div className="liquid-glass" style={{ display: 'none', alignItems: 'center', gap: 2, padding: '6px 8px', borderRadius: '9999px' }} id="nav-links-pill">
+            {LINKS.map(l => (
+              <a key={l} href="#" className="nav-link" style={{ fontFamily: 'Barlow', fontSize: 13, fontWeight: 400, color: 'rgba(255,255,255,0.8)', padding: '6px 16px', borderRadius: '9999px', letterSpacing: '0.01em' }}>{l}</a>
+            ))}
+          </div>
+          <div className="liquid-glass hidden md:flex" style={{ alignItems: 'center', gap: 2, padding: '6px 8px', borderRadius: '9999px' }}>
+            {LINKS.map(l => (
+              <a key={l} href="#" className="nav-link" style={{ fontFamily: 'Barlow', fontSize: 13, fontWeight: 400, color: 'rgba(255,255,255,0.8)', padding: '6px 16px', borderRadius: '9999px', letterSpacing: '0.01em' }}>{l}</a>
+            ))}
+          </div>
+          {/* CTA */}
+          <button
+            style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'white', color: '#000', border: 'none', borderRadius: '9999px', padding: '10px 22px', fontFamily: 'Barlow', fontSize: 13, fontWeight: 500, cursor: 'pointer', letterSpacing: '0.01em' }}
+            onMouseEnter={e => e.currentTarget.style.background = '#f0f0f0'}
+            onMouseLeave={e => e.currentTarget.style.background = 'white'}
+          >
+            Apply Online <ArrowUpRight size={13} sw={2.5} />
+          </button>
+        </nav>
+      );
+    }
+
+    /* ─────────────── HERO SECTION ─────────────── */
+    function HeroSection() {
+      const PARTNERS = ['Aeon', 'Vela', 'Apex', 'Orbit', 'Zeno'];
+      const doubled  = [...PARTNERS, ...PARTNERS, ...PARTNERS, ...PARTNERS];
+
+      return (
+        <section style={{ position: 'relative', minHeight: '100vh', background: '#000', overflow: 'hidden' }}>
+          {/* BG Video */}
+          <FadingVideo
+            src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260418_080021_d598092b-c4c2-4e53-8e46-94cf9064cd50.mp4"
+            style={{ position: 'absolute', width: '120%', height: '120%', top: '-10%', left: '-10%', objectFit: 'cover', objectPosition: 'top center' }}
+          />
+          {/* Gradient overlay */}
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,rgba(0,0,0,0.6) 0%,rgba(0,0,0,0.25) 45%,rgba(0,0,0,0.88) 100%)', zIndex: 1 }} />
+
+          {/* Content */}
+          <div style={{ position: 'relative', zIndex: 10, minHeight: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '0 40px 72px' }}>
+
+            {/* Badge */}
+            <Reveal delay={0.1}>
+              <div className="liquid-glass" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '7px 16px', borderRadius: '9999px', marginBottom: 28, width: 'fit-content' }}>
+                <span style={{ background: 'white', color: '#000', borderRadius: '9999px', fontFamily: 'Barlow', fontSize: 10, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', padding: '3px 10px' }}>SDG-Focus</span>
+                <span style={{ fontFamily: 'Barlow', fontSize: 13, fontWeight: 300, color: 'rgba(255,255,255,0.75)', letterSpacing: '0.01em' }}>Inaugurating Pakistan's First Sustainability Network</span>
+              </div>
+            </Reveal>
+
+            {/* Headline */}
+            <div style={{ maxWidth: 900, marginBottom: 20 }}>
+              <BlurText
+                text="Venture Past Conventional Boundaries Across the Universe of Education"
+                delay={0.18}
+                wrapStyle={{
+                  fontFamily: "'Instrument Serif', serif",
+                  fontStyle: 'italic',
+                  fontSize: 'clamp(2.6rem, 6.5vw, 5.8rem)',
+                  lineHeight: 1.03,
+                  letterSpacing: '-0.025em',
+                  color: 'white',
+                }}
+              />
+            </div>
+
+            {/* Subheading */}
+            <Reveal delay={0.85}>
+              <p style={{ fontFamily: 'Barlow', fontWeight: 300, fontSize: '0.97rem', color: 'rgba(255,255,255,0.55)', lineHeight: 1.72, letterSpacing: '0.01em', maxWidth: 480, marginBottom: 32 }}>
+                The Renaissance Education System is a premier academic institution under The City School Group, pioneering a transformative model that merges intellectual rigour with global citizenship across Pakistan.
+              </p>
+            </Reveal>
+
+            {/* Actions + Stats Row */}
+            <Reveal delay={1.05}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginBottom: 44 }}>
+                <button
+                  className="liquid-glass-strong"
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 26px', borderRadius: '9999px', color: 'white', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Barlow', fontSize: 14, fontWeight: 500, letterSpacing: '0.01em' }}
+                  onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.08)'}
+                  onMouseLeave={e => e.currentTarget.style.background = 'none'}
+                >
+                  Explore Campuses <ArrowUpRight size={14} sw={2} />
+                </button>
+                <div className="liquid-glass" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 22px', borderRadius: '9999px' }}>
+                  <span style={{ fontFamily: 'Barlow', fontWeight: 600, fontSize: 15, color: 'white' }}>47+ Years</span>
+                  <span style={{ width: 1, height: 14, background: 'rgba(255,255,255,0.18)' }} />
+                  <span style={{ fontFamily: 'Barlow', fontWeight: 300, fontSize: 12, color: 'rgba(255,255,255,0.48)', letterSpacing: '0.01em' }}>Legacy of Academic Excellence</span>
+                </div>
+                <div className="liquid-glass" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 22px', borderRadius: '9999px' }}>
+                  <span style={{ fontFamily: 'Barlow', fontWeight: 600, fontSize: 15, color: 'white' }}>500+ Schools</span>
+                  <span style={{ width: 1, height: 14, background: 'rgba(255,255,255,0.18)' }} />
+                  <span style={{ fontFamily: 'Barlow', fontWeight: 300, fontSize: 12, color: 'rgba(255,255,255,0.48)', letterSpacing: '0.01em' }}>Global Infrastructure Network</span>
+                </div>
+              </div>
+            </Reveal>
+
+            {/* Partner Ribbon */}
+            <Reveal delay={1.3}>
+              <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 14, overflow: 'hidden' }}>
+                <div className="marquee-track">
+                  {doubled.map((name, i) => (
+                    <React.Fragment key={i}>
+                      <span style={{ fontFamily: 'Barlow', fontWeight: 400, fontSize: 11, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.28em', textTransform: 'uppercase', padding: '0 28px', flexShrink: 0 }}>{name}</span>
+                      <span style={{ color: 'rgba(255,255,255,0.14)', flexShrink: 0, fontSize: 14 }}>·</span>
+                    </React.Fragment>
+                  ))}
+                </div>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      );
+    }
+
+    /* ─────────────── HOUSES SECTION ─────────────── */
+    const HOUSES = [
+      {
+        name: 'Shakespeare House',
+        accent: '#C8A96E',
+        desc: 'Creative, eloquent, lovers of arts, drama, and literature.',
+        tags: ['Arts', 'Expression', 'Literature'],
+        icon: (
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round">
+            <path d="M4 7h20M4 12h14M4 17h17M4 22h11" />
+          </svg>
+        ),
+      },
+      {
+        name: 'Columbus House',
+        accent: '#7A9FD4',
+        desc: 'Bold adventurers, pioneering spirit, embracing new challenges.',
+        tags: ['Exploration', 'Vision', 'Discovery'],
+        icon: (
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round">
+            <circle cx="14" cy="14" r="10" />
+            <path d="M4 14h20M14 4v20" />
+            <path d="M7 7l14 14M21 7L7 21" strokeWidth={0.8} opacity={0.45} />
+          </svg>
+        ),
+      },
+      {
+        name: 'Galileo House',
+        accent: '#C87B7B',
+        desc: 'Celebrated for curiosity, passion for discovery, challenging wisdom.',
+        tags: ['Science', 'Inquiry', 'Logic'],
+        icon: (
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round">
+            <circle cx="14" cy="14" r="4" />
+            <ellipse cx="14" cy="14" rx="12" ry="4.5" transform="rotate(30 14 14)" />
+            <ellipse cx="14" cy="14" rx="12" ry="4.5" transform="rotate(-30 14 14)" />
+          </svg>
+        ),
+      },
+      {
+        name: 'Newton House',
+        accent: '#72C68A',
+        desc: 'Analytical thinkers and complex problem-solvers driven to innovate.',
+        tags: ['Physics', 'Calculus', 'Innovation'],
+        icon: (
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round">
+            <path d="M14 4v20M4 14h20" />
+            <path d="M8 8l12 12M20 8L8 20" strokeWidth={0.9} opacity={0.4} />
+            <circle cx="14" cy="14" r="3.5" />
+          </svg>
+        ),
+      },
+    ];
+
+    function HouseCard({ house, idx }) {
+      const ref  = useRef(null);
+      const iv   = useInView(ref, { once: true, margin: '-80px' });
+      return (
+        <div
+          ref={ref}
+          className="liquid-glass house-card"
+          style={{
+            borderRadius: '18px',
+            padding: '28px 24px',
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 290,
+            opacity: iv ? 1 : 0,
+            transform: iv ? 'translateY(0)' : 'translateY(36px)',
+            transition: `opacity 0.7s cubic-bezier(.25,.1,.25,1) ${idx * 0.11}s, transform 0.7s cubic-bezier(.25,.1,.25,1) ${idx * 0.11}s`,
+          }}
+        >
+          <div style={{ width: 50, height: 50, borderRadius: '12px', background: `${house.accent}18`, color: house.accent, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+            {house.icon}
+          </div>
+          <h3 style={{ fontFamily: "'Instrument Serif', serif", fontStyle: 'italic', fontSize: '1.35rem', color: 'white', lineHeight: 1.18, letterSpacing: '-0.01em', marginBottom: 10 }}>{house.name}</h3>
+          <p style={{ fontFamily: 'Barlow', fontWeight: 300, fontSize: '0.875rem', color: 'rgba(255,255,255,0.52)', lineHeight: 1.68, flex: 1, marginBottom: 18 }}>{house.desc}</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {house.tags.map(tag => (
+              <span key={tag} style={{ fontFamily: 'Barlow', fontSize: 11, fontWeight: 400, letterSpacing: '0.05em', color: house.accent, background: `${house.accent}14`, border: `1px solid ${house.accent}28`, borderRadius: '9999px', padding: '3px 12px' }}>{tag}</span>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function HousesSection() {
+      const hRef = useRef(null);
+      const hIV  = useInView(hRef, { once: true, margin: '-60px' });
+      return (
+        <section style={{ position: 'relative', minHeight: '100vh', background: '#000', overflow: 'hidden' }}>
+          <FadingVideo
+            src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260418_094631_d30ab262-45ee-4b7d-99f3-5d5848c8ef13.mp4"
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+          />
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,rgba(0,0,0,0.88) 0%,rgba(0,0,0,0.55) 40%,rgba(0,0,0,0.9) 100%)', zIndex: 1 }} />
+
+          <div style={{ position: 'relative', zIndex: 10, padding: '100px 40px 80px' }}>
+            <div ref={hRef} style={{ marginBottom: 52 }}>
+              <p style={{ fontFamily: 'Barlow', fontWeight: 400, fontSize: 13, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.14em', marginBottom: 14, opacity: hIV ? 1 : 0, transition: 'opacity 0.5s 0s' }}>// Institutional Pillars</p>
+              <h2 style={{ fontFamily: "'Instrument Serif', serif", fontStyle: 'italic', fontSize: 'clamp(2.6rem, 5.5vw, 4.8rem)', lineHeight: 1.03, letterSpacing: '-0.025em', color: 'white', opacity: hIV ? 1 : 0, transform: hIV ? 'translateY(0)' : 'translateY(22px)', transition: 'opacity 0.7s 0.12s, transform 0.7s 0.12s' }}>
+                The House<br />Ecosystem
+              </h2>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14 }}>
+              {HOUSES.map((h, i) => <HouseCard key={h.name} house={h} idx={i} />)}
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    /* ─────────────── CAMPUS + ADMISSIONS SECTION ─────────────── */
+    const FILTER_CITIES = ['All', 'Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Gilgit', 'Peshawar'];
+    const CAMPUSES = [
+      { city: 'Karachi',   name: 'Gulshan Campus',    address: 'B-171, Block 2, Gulshan-e-Iqbal, Karachi.', code: 'KHI-01' },
+      { city: 'Islamabad', name: 'I-8 Campus',         address: 'House No. 21, Sector I-8/2, Islamabad.',   code: 'ISB-01' },
+      { city: 'Lahore',    name: 'Iqbal Town Campus',  address: 'Main Boulevard, Iqbal Town, Lahore.',       code: 'LHR-01' },
+    ];
+    const STEPS = [
+      { n: '01', title: 'On-Campus Registration',  body: 'Visit the nearest TRES campus to collect and complete the official application form. Our admissions team guides you through initial eligibility requirements.' },
+      { n: '02', title: 'Evaluation Interview',     body: 'An academic assessment session to understand your intellectual profile, interests, and aspirations. Bring academic records and any portfolio material.' },
+      { n: '03', title: 'Document Verification',   body: 'Submit all required documents including previous academic transcripts, identity certificates, and two passport-sized photographs for final processing.' },
+    ];
+
+    function CampusCard({ campus, idx }) {
+      const ref = useRef(null);
+      const iv  = useInView(ref, { once: true, margin: '-50px' });
+      return (
+        <div
+          ref={ref}
+          className="liquid-glass"
+          style={{ borderRadius: '16px', padding: '24px', display: 'flex', flexDirection: 'column', gap: 14, opacity: iv ? 1 : 0, transform: iv ? 'translateY(0)' : 'translateY(28px)', transition: `opacity 0.65s cubic-bezier(.25,.1,.25,1) ${idx * 0.09}s, transform 0.65s cubic-bezier(.25,.1,.25,1) ${idx * 0.09}s` }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div style={{ width: 40, height: 40, borderRadius: '10px', background: 'rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.65)' }}>
+              <PinIcon size={17} />
+            </div>
+            <span style={{ fontFamily: 'Barlow', fontWeight: 400, fontSize: 11, color: 'rgba(255,255,255,0.25)', letterSpacing: '0.1em' }}>{campus.code}</span>
+          </div>
+          <div>
+            <p style={{ fontFamily: 'Barlow', fontSize: 10, fontWeight: 400, letterSpacing: '0.1em', color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', marginBottom: 4 }}>{campus.city}</p>
+            <h4 style={{ fontFamily: "'Instrument Serif', serif", fontStyle: 'italic', fontSize: '1.28rem', color: 'white', lineHeight: 1.18, marginBottom: 6 }}>{campus.name}</h4>
+            <p style={{ fontFamily: 'Barlow', fontWeight: 300, fontSize: '0.85rem', color: 'rgba(255,255,255,0.48)', lineHeight: 1.65 }}>{campus.address}</p>
+          </div>
+          <button
+            style={{ fontFamily: 'Barlow', fontWeight: 400, fontSize: 13, color: 'rgba(255,255,255,0.5)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', gap: 6, marginTop: 'auto', transition: 'color 0.2s' }}
+            onMouseEnter={e => e.currentTarget.style.color = 'rgba(255,255,255,0.85)'}
+            onMouseLeave={e => e.currentTarget.style.color = 'rgba(255,255,255,0.5)'}
+          >
+            View Campus <ArrowUpRight size={12} sw={1.5} />
+          </button>
+        </div>
+      );
+    }
+
+    function AdmissionsSection() {
+      const [city, setCity]           = useState('All');
+      const [form, setForm]           = useState({ name: '', email: '', phone: '', grade: '', prefCity: '' });
+      const [submitted, setSubmitted] = useState(false);
+      const hRef = useRef(null);
+      const hIV  = useInView(hRef, { once: true, margin: '-60px' });
+
+      const filtered = city === 'All' ? CAMPUSES : CAMPUSES.filter(c => c.city === city);
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        setSubmitted(true);
+        setTimeout(() => setSubmitted(false), 3500);
+        setForm({ name: '', email: '', phone: '', grade: '', prefCity: '' });
+      };
+
+      const inputStyle = {
+        width: '100%',
+        background: 'rgba(255,255,255,0.04)',
+        border: '1px solid rgba(255,255,255,0.1)',
+        borderRadius: '10px',
+        color: 'white',
+        padding: '12px 16px',
+        fontFamily: 'Barlow',
+        fontSize: 13,
+        fontWeight: 300,
+        outline: 'none',
+      };
+
+      return (
+        <section style={{ position: 'relative', background: '#050505', padding: '96px 40px' }}>
+          {/* Subtle grid */}
+          <div style={{ position: 'absolute', inset: 0, backgroundImage: 'linear-gradient(rgba(255,255,255,0.018) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.018) 1px,transparent 1px)', backgroundSize: '64px 64px', zIndex: 0, pointerEvents: 'none' }} />
+
+          <div style={{ position: 'relative', zIndex: 1, maxWidth: 1400 }}>
+
+            {/* Header */}
+            <div ref={hRef} style={{ marginBottom: 48 }}>
+              <p style={{ fontFamily: 'Barlow', fontWeight: 400, fontSize: 12, color: 'rgba(255,255,255,0.38)', letterSpacing: '0.14em', marginBottom: 14, opacity: hIV ? 1 : 0, transition: 'opacity 0.5s' }}>// Campuses &amp; Admissions</p>
+              <h2 style={{ fontFamily: "'Instrument Serif', serif", fontStyle: 'italic', fontSize: 'clamp(2.4rem, 5vw, 4.2rem)', lineHeight: 1.03, letterSpacing: '-0.025em', color: 'white', opacity: hIV ? 1 : 0, transform: hIV ? 'translateY(0)' : 'translateY(20px)', transition: 'opacity 0.7s 0.1s, transform 0.7s 0.1s' }}>
+                Find Your Campus
+              </h2>
+            </div>
+
+            {/* Filter Chips */}
+            <Reveal delay={0.2}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 32 }}>
+                {FILTER_CITIES.map(c => (
+                  <button
+                    key={c}
+                    onClick={() => setCity(c)}
+                    className="filter-chip"
+                    style={{ fontFamily: 'Barlow', fontWeight: city === c ? 500 : 300, fontSize: 13, padding: '8px 20px', borderRadius: '9999px', background: city === c ? 'white' : 'rgba(255,255,255,0.04)', color: city === c ? '#000' : 'rgba(255,255,255,0.52)', border: city === c ? 'none' : '1px solid rgba(255,255,255,0.1)' }}
+                  >{c}</button>
+                ))}
+              </div>
+            </Reveal>
+
+            {/* Cards */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 12, marginBottom: 80 }}>
+              {filtered.length > 0 ? (
+                filtered.map((campus, i) => <CampusCard key={campus.code} campus={campus} idx={i} />)
+              ) : (
+                <div style={{ gridColumn: '1/-1', padding: '56px 0', textAlign: 'center', fontFamily: 'Barlow', fontWeight: 300, fontSize: 14, color: 'rgba(255,255,255,0.22)', letterSpacing: '0.02em' }}>
+                  No campuses listed for this city. More locations launching soon.
+                </div>
+              )}
+            </div>
+
+            {/* Divider */}
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', marginBottom: 80 }} />
+
+            {/* Steps Header */}
+            <Reveal>
+              <p style={{ fontFamily: 'Barlow', fontWeight: 400, fontSize: 12, color: 'rgba(255,255,255,0.38)', letterSpacing: '0.14em', marginBottom: 12 }}>// Admissions Process</p>
+              <h2 style={{ fontFamily: "'Instrument Serif', serif", fontStyle: 'italic', fontSize: 'clamp(2rem, 4.5vw, 3.6rem)', lineHeight: 1.05, letterSpacing: '-0.025em', color: 'white', marginBottom: 44 }}>
+                Three Steps to Enrollment
+              </h2>
+            </Reveal>
+
+            {/* Steps Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, marginBottom: 80 }}>
+              {STEPS.map((step, i) => (
+                <Reveal key={step.n} delay={i * 0.1}>
+                  <div className="liquid-glass" style={{ borderRadius: '16px', padding: '28px 24px', height: '100%' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+                      <span style={{ fontFamily: 'Barlow', fontWeight: 400, fontSize: 10, color: 'rgba(255,255,255,0.28)', letterSpacing: '0.16em' }}>STEP {step.n}</span>
+                      <div style={{ width: 20, height: 20, borderRadius: '9999px', border: '1px solid rgba(255,255,255,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.55)' }}>
+                        <Check size={11} />
+                      </div>
+                    </div>
+                    <h4 style={{ fontFamily: "'Instrument Serif', serif", fontStyle: 'italic', fontSize: '1.2rem', color: 'white', lineHeight: 1.22, marginBottom: 12 }}>{step.title}</h4>
+                    <p style={{ fontFamily: 'Barlow', fontWeight: 300, fontSize: '0.855rem', color: 'rgba(255,255,255,0.44)', lineHeight: 1.72 }}>{step.body}</p>
+                  </div>
+                </Reveal>
+              ))}
+            </div>
+
+            {/* Form */}
+            <Reveal delay={0.1}>
+              <div className="liquid-glass" style={{ borderRadius: '24px', padding: '52px 44px', maxWidth: 720, margin: '0 auto' }}>
+                <p style={{ fontFamily: 'Barlow', fontSize: 11, color: 'rgba(255,255,255,0.32)', letterSpacing: '0.14em', marginBottom: 6 }}>// Express Interest</p>
+                <h3 style={{ fontFamily: "'Instrument Serif', serif", fontStyle: 'italic', fontSize: '2.1rem', color: 'white', lineHeight: 1.08, letterSpacing: '-0.02em', marginBottom: 36 }}>
+                  Begin Your Application
+                </h3>
+
+                <form onSubmit={handleSubmit}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 14 }}>
+                    {[
+                      { label: 'STUDENT NAME', field: 'name', type: 'text', ph: 'Full legal name' },
+                      { label: 'EMAIL ADDRESS', field: 'email', type: 'email', ph: 'parent@example.com' },
+                      { label: 'CONTACT NUMBER', field: 'phone', type: 'tel', ph: '+92 300 0000000' },
+                    ].map(({ label, field, type, ph }) => (
+                      <div key={field}>
+                        <label style={{ fontFamily: 'Barlow', fontSize: 10, fontWeight: 400, color: 'rgba(255,255,255,0.38)', letterSpacing: '0.1em', display: 'block', marginBottom: 7 }}>{label}</label>
+                        <input
+                          type={type}
+                          placeholder={ph}
+                          value={form[field]}
+                          onChange={e => setForm({ ...form, [field]: e.target.value })}
+                          style={inputStyle}
+                          onFocus={e => e.target.style.borderColor = 'rgba(255,255,255,0.28)'}
+                          onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.1)'}
+                        />
+                      </div>
+                    ))}
+                    <div>
+                      <label style={{ fontFamily: 'Barlow', fontSize: 10, fontWeight: 400, color: 'rgba(255,255,255,0.38)', letterSpacing: '0.1em', display: 'block', marginBottom: 7 }}>APPLYING FOR GRADE</label>
+                      <select
+                        value={form.grade}
+                        onChange={e => setForm({ ...form, grade: e.target.value })}
+                        style={{ ...inputStyle, appearance: 'none', color: form.grade ? 'white' : 'rgba(255,255,255,0.3)' }}
+                      >
+                        <option value="" disabled style={{ background: '#111' }}>Select grade</option>
+                        {['Grade 1','Grade 2','Grade 3','Grade 4','Grade 5','Grade 6','Grade 7','Grade 8','Grade 9','Grade 10','O-Level','A-Level'].map(g => (
+                          <option key={g} value={g} style={{ background: '#111' }}>{g}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* City preference */}
+                  <div style={{ marginBottom: 30 }}>
+                    <label style={{ fontFamily: 'Barlow', fontSize: 10, fontWeight: 400, color: 'rgba(255,255,255,0.38)', letterSpacing: '0.1em', display: 'block', marginBottom: 10 }}>PREFERRED CAMPUS CITY</label>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {FILTER_CITIES.filter(c => c !== 'All').map(c => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setForm({ ...form, prefCity: c })}
+                          className="filter-chip"
+                          style={{ fontFamily: 'Barlow', fontWeight: 300, fontSize: 12, padding: '6px 16px', borderRadius: '9999px', background: form.prefCity === c ? 'white' : 'transparent', color: form.prefCity === c ? '#000' : 'rgba(255,255,255,0.4)', border: '1px solid rgba(255,255,255,0.13)' }}
+                        >{c}</button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="submit-btn"
+                    style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '15px 0', borderRadius: '9999px', background: submitted ? 'rgba(255,255,255,0.92)' : 'white', color: '#000', border: 'none', cursor: 'pointer', fontFamily: 'Barlow', fontSize: 14, fontWeight: 500, letterSpacing: '0.02em' }}
+                  >
+                    {submitted ? <><Check size={15} /> Application Submitted</> : <>Submit Application <ArrowUpRight size={14} sw={2} /></>}
+                  </button>
+                </form>
+              </div>
+            </Reveal>
+
+          </div>
+        </section>
+      );
+    }
+
+    /* ─────────────── FOOTER ─────────────── */
+    function Footer() {
+      return (
+        <footer style={{ background: '#000', borderTop: '1px solid rgba(255,255,255,0.055)', padding: '52px 40px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 32 }}>
+            <div>
+              <span style={{ fontFamily: "'Instrument Serif', serif", fontStyle: 'italic', fontSize: '2rem', color: 'white', letterSpacing: '-0.02em' }}>tres</span>
+              <p style={{ fontFamily: 'Barlow', fontWeight: 300, fontSize: 13, color: 'rgba(255,255,255,0.28)', lineHeight: 1.7, marginTop: 8 }}>
+                The Renaissance Education System<br />
+                Under The City School Group, Pakistan
+              </p>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-end' }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                {['Karachi', 'Lahore', 'Islamabad'].map((c, i) => (
+                  <React.Fragment key={c}>
+                    <span style={{ fontFamily: 'Barlow', fontWeight: 300, fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>{c}</span>
+                    {i < 2 && <span style={{ color: 'rgba(255,255,255,0.15)', fontSize: 12 }}>·</span>}
+                  </React.Fragment>
+                ))}
+              </div>
+              <p style={{ fontFamily: 'Barlow', fontWeight: 300, fontSize: 11, color: 'rgba(255,255,255,0.18)', letterSpacing: '0.04em' }}>
+                &copy; {new Date().getFullYear()} TRES — All Rights Reserved
+              </p>
+            </div>
+          </div>
+        </footer>
+      );
+    }
+
+    /* ─────────────── APP ROOT ─────────────── */
+    function App() {
+      return (
+        <div style={{ background: '#000', minHeight: '100vh' }}>
+          <Navbar />
+          <HeroSection />
+          <HousesSection />
+          <AdmissionsSection />
+          <Footer />
+        </div>
+      );
+    }
+
+    /* ─────────────── WINDOW EXPORTS ─────────────── */
+    window.App              = App;
+    window.Navbar           = Navbar;
+    window.HeroSection      = HeroSection;
+    window.HousesSection    = HousesSection;
+    window.AdmissionsSection = AdmissionsSection;
+    window.FadingVideo      = FadingVideo;
+    window.BlurText         = BlurText;
+    window.Footer           = Footer;
+
+    /* ─────────────── MOUNT ─────────────── */
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
